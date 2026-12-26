@@ -3,7 +3,7 @@
   "type": "extension",
   "name": "群聊 Scrollspy 锚点导航",
   "slug": "qqnt_group_scrollspy",
-  "description": "面向 QQNT 群聊与聊天记录窗口的第一性原理流体圆点锚点导航：闭式解析二阶弹簧、VSync 卡尔曼预测、渐近橡皮筋阻尼、语义 C-D 增益与零回流纯合成胶囊气泡。",
+  "description": "QQ 群聊右侧圆点进度条插件：悬停预览消息摘要、按住丝滑拖扫几千条记录、拖超边界自动弹性回弹，支持白名单与深浅主题。",
   "version": "2.0.0",
   "authors": [
     {

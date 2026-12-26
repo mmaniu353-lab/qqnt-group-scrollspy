@@ -1,7 +1,7 @@
 {
   "name": "qqnt-group-scrollspy",
   "version": "2.0.0",
-  "description": "面向 QQNT 群聊的第一性原理流体圆点锚点导航（LiteLoaderQQNT v4 插件 + 零依赖前端物理引擎）",
+  "description": "QQ 群聊右侧圆点进度条插件：悬停预览消息、按住丝滑拖扫、弹性回弹（LiteLoaderQQNT v4 插件 + 网页可复用）",
   "license": "GPL-3.0-only",
   "author": "mmaniu353-lab",
   "repository": {
@@ -11,12 +11,12 @@
   "keywords": [
     "liteloaderqqnt",
     "qqnt",
+    "qq-plugin",
     "scrollspy",
-    "fluid-interfaces",
-    "spring-physics",
-    "kalman-filter",
-    "semantic-pointing",
-    "zero-reflow"
+    "scrollbar",
+    "chat-navigation",
+    "smooth-scroll",
+    "spring-animation"
   ],
   "scripts": {
     "test": "node demo/test-plugin.mjs",

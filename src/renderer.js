@@ -828,7 +828,7 @@ export async function onSettingWindowCreated(view) {
           <setting-item data-direction="row">
             <div>
               <setting-text>启用群聊 Scrollspy 锚点导航</setting-text>
-              <setting-text data-type="secondary">右侧第一性原理流体轨道（闭式解析弹簧 + 卡尔曼预测 + 零回流胶囊 + 橡皮筋越界阻尼）</setting-text>
+              <setting-text data-type="secondary">右侧丝滑圆点进度条：悬停预览消息、按住跟手拖扫、边界弹性回弹（切离群聊自动休眠）</setting-text>
             </div>
             <setting-switch id="qs-enabled" ${cfg.enabled ? 'is-active' : ''}></setting-switch>
           </setting-item>

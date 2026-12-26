@@ -1,0 +1,29 @@
+{
+  "name": "qqnt-group-scrollspy",
+  "version": "2.0.0",
+  "description": "面向 QQNT 群聊的第一性原理流体圆点锚点导航（LiteLoaderQQNT v4 插件 + 零依赖前端物理引擎）",
+  "license": "GPL-3.0-only",
+  "author": "mmaniu353-lab",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mmaniu353-lab/qqnt-group-scrollspy.git"
+  },
+  "keywords": [
+    "liteloaderqqnt",
+    "qqnt",
+    "scrollspy",
+    "fluid-interfaces",
+    "spring-physics",
+    "kalman-filter",
+    "semantic-pointing",
+    "zero-reflow"
+  ],
+  "scripts": {
+    "test": "node demo/test-plugin.mjs",
+    "preview": "node demo/serve.mjs",
+    "pack": "node scripts/pack-release.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

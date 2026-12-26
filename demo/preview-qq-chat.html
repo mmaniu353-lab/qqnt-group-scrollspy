@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>QQNT 群聊 Scrollspy 锚点导航 — 实时模拟预览</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      height: 100vh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      flex-direction: column;
+      background: #141518;
+      color: #e6e7eb;
+      transition: background 180ms ease, color 180ms ease;
+    }
+    body[q-theme="light"] {
+      background: #f3f5f8;
+      color: #1f2329;
+    }
+
+    .sim-toolbar {
+      height: 46px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #1b1c20;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12.5px;
+      flex: 0 0 auto;
+    }
+    body[q-theme="light"] .sim-toolbar {
+      background: #ffffff;
+      border-bottom-color: rgba(15, 23, 42, 0.09);
+    }
+    .sim-toolbar .left, .sim-toolbar .right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(59, 130, 246, 0.18);
+      color: #60a5fa;
+    }
+    body[q-theme="light"] .badge {
+      background: rgba(37, 99, 235, 0.12);
+      color: #2563eb;
+    }
+    .sim-btn, .sim-select {
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    body[q-theme="light"] .sim-btn,
+    body[q-theme="light"] .sim-select {
+      border-color: rgba(15, 23, 42, 0.14);
+      background: #f8fafc;
+    }
+    .sim-btn:hover { opacity: 0.88; }
+
+    .qq-shell {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+
+    /* 左侧会话列表 */
+    .session-sidebar {
+      width: 248px;
+      flex: 0 0 auto;
+      background: #18191d;
+      border-right: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    body[q-theme="light"] .session-sidebar {
+      background: #f9fafb;
+      border-right-color: rgba(15, 23, 42, 0.08);
+    }
+    .session-caption {
+      font-size: 11px;
+      opacity: 0.55;
+      padding: 4px 10px 6px;
+    }
+    .recent-contact-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: background 140ms ease;
+    }
+    .recent-contact-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+    body[q-theme="light"] .recent-contact-item:hover {
+      background: rgba(15, 23, 42, 0.05);
+    }
+    .recent-contact-item.selected {
+      background: rgba(0, 153, 255, 0.18);
+    }
+    .session-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .session-sub {
+      font-size: 11.5px;
+      opacity: 0.62;
+    }
+    .tag-allow {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.18);
+      color: #4ade80;
+    }
+    body[q-theme="light"] .tag-allow {
+      color: #15803d;
+    }
+
+    /* 右侧主聊天区域 */
+    .aio-container {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: #131314;
+    }
+    body[q-theme="light"] .aio-container {
+      background: #f2f4f7;
+    }
+
+    .chat-header {
+      height: 54px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      flex: 0 0 auto;
+    }
+    body[q-theme="light"] .chat-header {
+      background: #ffffff;
+      border-bottom-color: rgba(15, 23, 42, 0.08);
+    }
+    .chat-header__contact-name {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .chat-status {
+      font-size: 12px;
+      opacity: 0.68;
+    }
+
+    .chat-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+
+    #ml-root {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .ml-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 18px 54px 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .gray-tip-message {
+      align-self: center;
+      font-size: 11.5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.56);
+      margin: 6px 0;
+    }
+    body[q-theme="light"] .gray-tip-message {
+      background: rgba(15, 23, 42, 0.06);
+      color: rgba(15, 23, 42, 0.55);
+    }
+
+    .ml-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      max-width: 72%;
+    }
+    .ml-item.is-me {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+    .msg-meta {
+      font-size: 11.5px;
+      opacity: 0.62;
+      display: flex;
+      gap: 8px;
+    }
+    .msg-content-container {
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #1f2026;
+      line-height: 1.55;
+      font-size: 13.5px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    body[q-theme="light"] .msg-content-container {
+      background: #ffffff;
+      border-color: rgba(15, 23, 42, 0.06);
+    }
+    .ml-item.is-me .msg-content-container {
+      background: #1f5fd6;
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    /* 右侧可选群成员面板（验证轨道自动贴边不遮挡） */
+    .group-member {
+      width: 210px;
+      flex: 0 0 auto;
+      background: #18191d;
+      border-left: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 14px 12px;
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    body[q-theme="light"] .group-member {
+      background: #ffffff;
+      border-left-color: rgba(15, 23, 42, 0.08);
+    }
+    .group-member.is-hidden { display: none; }
+    .member-row { opacity: 0.78; padding: 3px 4px; }
+
+    .chat-input-bar {
+      height: 54px;
+      padding: 10px 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      opacity: 0.65;
+      flex: 0 0 auto;
+    }
+    body[q-theme="light"] .chat-input-bar {
+      background: #ffffff;
+      border-top-color: rgba(15, 23, 42, 0.08);
+    }
+  </style>
+</head>
+<body q-theme="dark">
+  <div class="sim-toolbar">
+    <div class="left">
+      <span class="badge">LiteLoaderQQNT 插件实机模拟</span>
+      <span id="statusSummary">加载中…</span>
+    </div>
+    <div class="right">
+      <select id="modeSelect" class="sim-select" title="切换锚点提取模式">
+        <option value="every_n" selected>锚点：每 50 条算 1 个点</option>
+        <option value="smart">锚点：智能混合</option>
+        <option value="timestamps">锚点：仅时间线</option>
+        <option value="senders">锚点：仅群主/架构师</option>
+        <option value="keywords">锚点：仅关键词/文件</option>
+      </select>
+      <button id="btnLoadOlder" class="sim-btn" type="button">模拟加载 +100 条历史</button>
+      <button id="btnToggleMembers" class="sim-btn" type="button">切换群成员栏</button>
+      <button id="btnToggleTheme" class="sim-btn" type="button">切浅色 / 深色</button>
+    </div>
+  </div>
+
+  <div class="qq-shell">
+    <aside class="session-sidebar">
+      <div class="session-caption">会话列表（默认仅白名单群 123456789 生效）</div>
+      <div class="recent-contact-item selected" data-peer-uid="123456789" data-chat-type="2" data-active="true" data-name="核心研发群 (128)">
+        <div class="session-title"><span>核心研发群</span><span class="tag-allow">白名单</span></div>
+        <div class="session-sub">群号 123456789 · 右侧自动显示 Scrollspy</div>
+      </div>
+      <div class="recent-contact-item" data-peer-uid="987654321" data-chat-type="2" data-active="false" data-name="周末摸鱼群 (46)">
+        <div class="session-title"><span>周末摸鱼群</span></div>
+        <div class="session-sub">群号 987654321 · 非白名单自动休眠隐藏</div>
+      </div>
+      <div class="recent-contact-item" data-peer-uid="u_alice_01" data-chat-type="1" data-active="false" data-name="Alice">
+        <div class="session-title"><span>Alice（私聊）</span></div>
+        <div class="session-sub">私聊会话 · 始终不触发</div>
+      </div>
+    </aside>
+
+    <main class="aio-container">
+      <header class="chat-header">
+        <div class="chat-header__contact-name" id="headerTitle">核心研发群 (128)</div>
+        <div class="chat-status" id="headerMeta">群号 123456789 · 支持鼠标悬停胶囊预览 &amp; 按住滑扫</div>
+      </header>
+
+      <div class="chat-body">
+        <div id="ml-root" data-peer-uid="123456789" data-chat-type="2">
+          <div class="ml-list" id="msgList"></div>
+        </div>
+        <aside class="group-member" id="memberPanel" data-is-group="true">
+          <div style="font-weight:600;opacity:0.9;">群成员 (128)</div>
+          <div class="member-row">👑 群主 · 林工</div>
+          <div class="member-row">🔧 架构师 · 陈默</div>
+          <div class="member-row">🎨 设计 · 苏念</div>
+          <div class="member-row">📦 测试 · 周航</div>
+          <div style="margin-top:auto;font-size:11px;opacity:0.55;line-height:1.5;">
+            点击顶部「切换群成员栏」可验证圆点轨道自动紧贴消息区右边界，绝不遮挡本面板。
+          </div>
+        </aside>
+      </div>
+
+      <div class="chat-input-bar">
+        <span>按住右侧圆点可流体弹簧滑扫聊天记录（首尾自带渐近橡皮筋阻尼）；按住 Alt + ↑ / ↓ 可键盘跳锚点（不冲突输入框）</span>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    // 预设白名单配置：默认每 50 条消息算 1 个点
+    localStorage.setItem('liteloader_qqnt_group_scrollspy_config', JSON.stringify({
+      enabled: true,
+      matchMode: 'whitelist',
+      targetGroups: ['123456789'],
+      enableMainWindow: true,
+      enableRecordWindow: true,
+      autoScan: false,
+      anchorMode: 'every_n',
+      targetSenders: ['林工', '陈默'],
+      keywords: ['总结', '链接', '文件', '公告', '决定'],
+      segmentStep: 50,
+      maxDots: 48,
+      insetRight: 12
+    }));
+
+    const msgList = document.getElementById('msgList');
+    const headerTitle = document.getElementById('headerTitle');
+    const headerMeta = document.getElementById('headerMeta');
+    const mlRoot = document.getElementById('ml-root');
+    const memberPanel = document.getElementById('memberPanel');
+    const statusSummary = document.getElementById('statusSummary');
+
+    const CHATS = {
+      '123456789': [
+        { type: 'time', text: '昨天 09:30' },
+        { sender: '林工', time: '09:31', text: '【公告】今天上午十点评审新版渲染管线与 Scrollspy 侧边栏接入方案。' },
+        { sender: '苏念', time: '09:34', text: '设计稿的亮暗主题圆点对比度已经调完了，暗色用 0.32 透明度，浅色用深灰。' },
+        { sender: '陈默', time: '09:40', text: '二阶动力学求解器在 240Hz 固定步长下收敛非常稳，滑动没有过冲抖动。' },
+        { sender: '周航', time: '09:46', text: '刚跑完长列表压测，静息状态下 rAF 会彻底休眠，CPU 占用接近 0%。' },
+        { type: 'time', text: '昨天 14:15' },
+        { sender: '陈默', time: '14:16', text: '我把局部容器滚动改造推上去了，已经不再依赖 window.scrollY 和 documentElement。' },
+        { sender: '林工', time: '14:22', text: '确认一下：切到私聊或其他未加白名单的群，会不会自动隐藏并释放监听？' },
+        { sender: '陈默', time: '14:25', text: '会的，matchesTargetGroup 会拦截私聊和非白名单群，直接 hide() 并 disconnect Observer。' },
+        { sender: '苏念', time: '14:32', text: '太好了，这样群成员侧边栏展开或收起时，轨道也会通过 ResizeObserver 自动跟着贴边。' },
+        { type: 'time', text: '昨天 20:05' },
+        { sender: '周航', time: '20:06', text: '附上今晚的测试报告文件与性能抓帧总结，大家有空看一下。' },
+        { sender: '林工', time: '20:15', text: '【决定】主聊天窗口和独立聊天记录窗口都默认开启跨窗口配置热同步。' },
+        { sender: '苏念', time: '20:28', text: '胶囊标题气泡放在 Shadow DOM 固定层里，再长的群消息摘要也不会被轨道 overflow 裁切。' },
+        { type: 'time', text: '今天 10:00' },
+        { sender: '林工', time: '10:02', text: '大家早上好，昨天讨论的虚拟列表防抖同步上线后反馈如何？' },
+        { sender: '陈默', time: '10:08', text: '做了签名比对优化，消息流有轻微 DOM 抖动时只刷新坐标不重建圆点，零闪烁。' },
+        { sender: '周航', time: '10:15', text: '点击左上角「模拟向上加载历史」可以实时测试新插入历史日期时的动态重建。' },
+        { sender: '苏念', time: '10:21', text: '顺便把全局方向键劫持改成了 Alt + 上下键或轨道聚焦触发，打字完全不受干扰。' },
+        { type: 'time', text: '今天 16:40' },
+        { sender: '林工', time: '16:42', text: '【总结】LiteLoaderQQNT v4 插件打包完成，可以直接放到 plugins 目录测试。' },
+        { sender: '陈默', time: '16:48', text: '这里放一个预览链接，大家可以试着按住右侧圆点上下滑扫感受阻尼。', me: true }
+      ],
+      '987654321': [
+        { type: 'time', text: '今天 12:10' },
+        { sender: '小王', time: '12:11', text: '中午点什么外卖？' },
+        { sender: '阿强', time: '12:12', text: '这个群不在白名单里，所以右侧 Scrollspy 轨道会自动隐藏休眠。' }
+      ],
+      'u_alice_01': [
+        { type: 'time', text: '今天 15:00' },
+        { sender: 'Alice', time: '15:01', text: '私聊窗口（chatType=1）永远不会挂载群聊 Scrollspy 轨道。' }
+      ]
+    };
+
+    let historyBatch = 1;
+
+    function createMsgNode(item, idx) {
+      if (item.type === 'time') {
+        const div = document.createElement('div');
+        div.className = 'gray-tip-message';
+        div.id = `ts-${idx}`;
+        div.textContent = item.text;
+        return div;
+      }
+      const wrap = document.createElement('div');
+      wrap.className = `ml-item${item.me ? ' is-me' : ''}`;
+      wrap.setAttribute('data-msg-id', `m-${idx}`);
+      wrap.setAttribute('data-sender', item.sender);
+      wrap.setAttribute('data-msg-time', item.time);
+      wrap.innerHTML = `
+        <div class="msg-meta"><span class="user-name">${item.sender}</span><span class="message-time">${item.time}</span></div>
+        <div class="msg-content-container"><span class="text-normal">${item.text}</span></div>
+      `;
+      return wrap;
+    }
+
+    function renderChat(peerUid) {
+      msgList.innerHTML = '';
+      const rows = CHATS[peerUid] || [];
+      const frag = document.createDocumentFragment();
+      rows.forEach((r, i) => frag.appendChild(createMsgNode(r, `${peerUid}-${i}`)));
+      msgList.appendChild(frag);
+      msgList.scrollTop = 0;
+    }
+
+    renderChat('123456789');
+
+    // 直接加载真实的 LiteLoaderQQNT 渲染进程入口！
+    await import('../src/renderer.js');
+
+    function updateStatusBar() {
+      const st = window.__QQScrollspyDebug?.status?.();
+      if (!st) return;
+      statusSummary.textContent = `当前：${st.peer.groupName || st.peer.groupId} (${st.peer.isGroup ? '群聊' : '私聊'}) · 命中白名单：${st.matched ? '是' : '否'} · 锚点数：${st.anchorCount} · 主题：${st.theme}`;
+    }
+
+    setTimeout(updateStatusBar, 260);
+
+    document.querySelectorAll('.recent-contact-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.recent-contact-item').forEach((x) => {
+          x.classList.remove('selected');
+          x.setAttribute('data-active', 'false');
+        });
+        item.classList.add('selected');
+        item.setAttribute('data-active', 'true');
+
+        const uid = item.getAttribute('data-peer-uid');
+        const ctype = item.getAttribute('data-chat-type');
+        const name = item.getAttribute('data-name');
+        mlRoot.setAttribute('data-peer-uid', uid);
+        mlRoot.setAttribute('data-chat-type', ctype);
+        headerTitle.textContent = name;
+        headerMeta.textContent = ctype === '2' ? `群号 ${uid}` : `私聊 ${uid}`;
+        memberPanel.classList.toggle('is-hidden', ctype !== '2');
+
+        renderChat(uid);
+        window.__QQScrollspyDebug?.refresh?.();
+        setTimeout(updateStatusBar, 120);
+      });
+    });
+
+    document.getElementById('modeSelect').addEventListener('change', async (ev) => {
+      await window.__QQScrollspyDebug?.setConfig?.({ anchorMode: ev.target.value });
+      setTimeout(updateStatusBar, 120);
+    });
+
+    document.getElementById('btnToggleTheme').addEventListener('click', () => {
+      const cur = document.body.getAttribute('q-theme') === 'light' ? 'dark' : 'light';
+      document.body.setAttribute('q-theme', cur);
+      setTimeout(updateStatusBar, 120);
+    });
+
+    document.getElementById('btnToggleMembers').addEventListener('click', () => {
+      memberPanel.classList.toggle('is-hidden');
+      window.__QQScrollspyDebug?.refresh?.();
+      setTimeout(updateStatusBar, 120);
+    });
+
+    document.getElementById('btnLoadOlder').addEventListener('click', () => {
+      const n = historyBatch++;
+      const senders = ['林工', '陈默', '苏念', '周航'];
+      const frag = document.createDocumentFragment();
+      frag.appendChild(createMsgNode({ type: 'time', text: `${n + 1} 天前 18:00` }, `old-ts-${n}`));
+      for (let i = 0; i < 100; i++) {
+        const idx = (n - 1) * 100 + i + 1;
+        frag.appendChild(createMsgNode({
+          sender: senders[i % senders.length],
+          time: `18:${String(i % 60).padStart(2, '0')}`,
+          text: `历史群消息 #${idx}：每 50 条自动聚合为右侧 1 个锚点圆点，防止圆点挤成虚线。`
+        }, `old-${n}-${i}`));
+      }
+      msgList.insertBefore(frag, msgList.firstChild);
+      setTimeout(updateStatusBar, 260);
+    });
+  </script>
+</body>
+</html>

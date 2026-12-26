@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>Scrollspy v1 vs v2（第一性原理升级）实机同屏对比</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 1280px;
+      height: 780px;
+      overflow: hidden;
+      background: #0d0e11;
+      color: #f1f3f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 顶部场景播报条 */
+    .stage-header {
+      height: 58px;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #14161b;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex: 0 0 auto;
+    }
+    .stage-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .stage-title h1 {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .scene-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      color: #7dd3fc;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .scene-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #38bdf8;
+    }
+    .progress-bar-wrap {
+      width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      align-items: flex-end;
+    }
+    .progress-meta {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.6);
+      font-variant-numeric: tabular-nums;
+    }
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+    }
+
+    /* 双栏主对比舞台 */
+    .split-stage {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 14px 18px 16px;
+    }
+
+    .pane {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #131316;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .pane--v2 {
+      border-color: rgba(56, 189, 248, 0.32);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.08) inset;
+    }
+
+    .pane-head {
+      height: 44px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      flex: 0 0 auto;
+    }
+    .pane--v1 .pane-head { background: rgba(239, 68, 68, 0.08); }
+    .pane--v2 .pane-head { background: rgba(56, 189, 248, 0.09); }
+    .pane-label {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .pane--v1 .pane-label { color: #fca5a5; }
+    .pane--v2 .pane-label { color: #7dd3fc; }
+    .pane-tags {
+      display: flex;
+      gap: 6px;
+      font-size: 11px;
+    }
+    .tag {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    /* 聊天内容区域 + 右侧轨道 */
+    .viewport {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .scroll-box {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      padding: 20px 64px 28px 20px;
+      scrollbar-width: none;
+    }
+    .scroll-box::-webkit-scrollbar { display: none; }
+
+    .chat-card {
+      padding: 13px 16px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      background: #1b1d23;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .chat-card-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.52);
+    }
+    .chat-card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #eef2f6;
+    }
+    .chat-card-body {
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.62);
+      line-height: 1.5;
+    }
+
+    /* 轨道公共结构 */
+    .rail-wrap {
+      position: absolute;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      padding: 8px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      user-select: none;
+      touch-action: none;
+      z-index: 20;
+    }
+    .rail-track {
+      position: relative;
+      width: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      will-change: transform;
+    }
+    .ring {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 24px;
+      height: 24px;
+      margin-left: -12px;
+      margin-top: -12px;
+      border-radius: 9999px;
+      pointer-events: none;
+      will-change: transform, opacity;
+      transform: translate3d(0, 0, 0);
+    }
+    .ring--active {
+      z-index: 1;
+      background: rgba(44, 46, 54, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+    }
+    .pane--v2 .ring--active {
+      background: rgba(56, 189, 248, 0.20);
+      border-color: rgba(56, 189, 248, 0.65);
+    }
+    .ring--hover {
+      z-index: 2;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .dot-btn {
+      position: relative;
+      z-index: 3;
+      width: 24px;
+      height: 22px;
+      border: 0;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 9999px;
+      background: #ffffff;
+      opacity: 0.32;
+      will-change: transform, opacity;
+    }
+
+    /* v1 胶囊气泡（每帧改 style.width 触发 Layout） */
+    .tip-v1 {
+      position: absolute;
+      top: 0;
+      right: 50px;
+      height: 30px;
+      max-width: 278px;
+      padding: 0 14px;
+      border-radius: 9999px;
+      background: #1f2026;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 12.5px;
+      line-height: 28px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      z-index: 25;
+      opacity: 0;
+      will-change: transform, opacity, width;
+    }
+
+    /* v2 零回流胶囊气泡：固定外宽，纯 GPU clip-path: inset() + transform 变形（0 Reflow！） */
+    .tip-v2-shell {
+      position: absolute;
+      top: 0;
+      right: 50px;
+      width: 278px;
+      height: 30px;
+      pointer-events: none;
+      z-index: 25;
+      opacity: 0;
+      will-change: transform, opacity;
+      filter: drop-shadow(0 0 0.8px rgba(56, 189, 248, 0.85)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.48));
+    }
+    .tip-v2-bg {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: #1a2330;
+      will-change: clip-path;
+      clip-path: inset(0 0 0 120px round 9999px);
+    }
+    .tip-v2-text {
+      position: absolute;
+      inset: 0;
+      padding: 0 14px;
+      font-size: 12.5px;
+      line-height: 30px;
+      color: #f0f9ff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: right;
+    }
+
+    /* 实时滞后指示线（可视化光标真实位置 vs 跟随外环位置） */
+    .lag-guide {
+      position: absolute;
+      right: 12px;
+      width: 32px;
+      height: 2px;
+      pointer-events: none;
+      z-index: 28;
+      opacity: 0;
+    }
+    .lag-bar {
+      position: absolute;
+      right: 27px;
+      width: 2px;
+      pointer-events: none;
+      z-index: 24;
+      border-radius: 2px;
+      opacity: 0;
+    }
+    .pane--v1 .lag-bar { background: rgba(248, 113, 113, 0.85); }
+    .pane--v2 .lag-bar { background: rgba(56, 189, 248, 0.85); }
+
+    /* 同步可视光标指示器（让视频清晰看见同一只手同时操作两侧） */
+    .ghost-cursor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 20px;
+      height: 20px;
+      pointer-events: none;
+      z-index: 40;
+      will-change: transform;
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+    }
+    .ghost-cursor .press-halo {
+      position: absolute;
+      left: -8px;
+      top: -8px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.85);
+      background: rgba(56, 189, 248, 0.2);
+      transform: scale(0.4);
+      opacity: 0;
+      transition: transform 110ms ease, opacity 110ms ease;
+    }
+    .ghost-cursor.is-down .press-halo {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    /* 越界阻力可视化标尺 */
+    .boundary-badge {
+      position: absolute;
+      right: 48px;
+      top: 10px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      opacity: 0;
+      z-index: 26;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
+    }
+    .pane--v1 .boundary-badge {
+      background: rgba(34, 15, 19, 0.94);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+    .pane--v2 .boundary-badge {
+      background: rgba(12, 26, 40, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+    .bound-line {
+      position: absolute;
+      right: 8px;
+      width: 40px;
+      height: 0;
+      border-top: 1px dashed rgba(255, 255, 255, 0.28);
+      pointer-events: none;
+      z-index: 19;
+      opacity: 0;
+    }
+    .pane--v2 .bound-line { border-top-color: rgba(56, 189, 248, 0.52); }
+
+    /* 底部实时工程遥测面板 + 速度连续性示波器 */
+    .telemetry {
+      height: 118px;
+      padding: 10px 14px;
+      background: #0f1116;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: grid;
+      grid-template-columns: 1fr 194px;
+      gap: 10px;
+      flex: 0 0 auto;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px 8px;
+      align-content: center;
+    }
+    .metric {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 11.5px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .metric-k { color: rgba(255, 255, 255, 0.56); flex: 0 0 auto; }
+    .metric-v {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .val-bad { color: #f87171; }
+    .val-good { color: #34d399; }
+    .val-accent { color: #38bdf8; }
+
+    .scope-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .scope-title {
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.55);
+      display: flex;
+      justify-content: space-between;
+      white-space: nowrap;
+    }
+    .scope-canvas {
+      width: 194px;
+      height: 78px;
+      border-radius: 8px;
+      background: #141720;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      display: block;
+    }
+
+    .probe-measure {
+      position: fixed;
+      top: -9999px;
+      left: -9999px;
+      padding: 0 14px;
+      font-size: 12.5px;
+      white-space: nowrap;
+      visibility: hidden;
+    }
+  </style>
+</head>
+<body>
+  <header class="stage-header">
+    <div class="stage-title">
+      <h1>交互丝滑性实机对比：旧版 v1 vs 第一性原理升级版 v2</h1>
+      <span class="scene-pill"><span class="scene-dot"></span><span id="sceneTitle">场景 1/4：零回流胶囊形变（style.width vs clip-path）</span></span>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-meta" id="clockMeta">00.00s / 13.50s · 60 FPS</div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+  </header>
+
+  <main class="split-stage">
+    <!-- LEFT: v1 Baseline -->
+    <section class="pane pane--v1" id="paneV1">
+      <div class="pane-head">
+        <span class="pane-label">旧版 v1（240Hz 数值弹簧 + 1€ 滤波 + width 回流）</span>
+        <div class="pane-tags"><span class="tag">硬边界 clamp</span><span class="tag">snapTo 速度清零</span></div>
+      </div>
+      <div class="viewport" id="vp1">
+        <div class="scroll-box" id="scroll1"></div>
+        <div class="rail-wrap" id="rail1"><div class="rail-track" id="track1"></div></div>
+        <div class="bound-line" id="bLine1Top"></div>
+        <div class="bound-line" id="bLine1Bot"></div>
+        <div class="tip-v1" id="tip1"></div>
+        <div class="lag-bar" id="lagBar1"></div>
+        <div class="boundary-badge" id="boundBadge1">撞死墙：clamp 硬截断 (0px 弹性)</div>
+        <div class="ghost-cursor" id="cursor1">
+          <div class="press-halo"></div>
+          <svg viewBox="0 0 24 24" width="20" height="20"><path fill="#ffffff" stroke="#0f1116" stroke-width="1.6" d="M5 3l14 9-6.2 1.6L10 20z"/></svg>
+        </div>
+      </div>
+      <div class="telemetry">
+        <div class="metrics-grid">
+          <div class="metric"><span class="metric-k">Layout 重排</span><span class="metric-v val-bad" id="m1Reflow">0 次</span></div>
+          <div class="metric"><span class="metric-k">跟随滞后</span><span class="metric-v val-bad" id="m1Lag">0.0 px</span></div>
+          <div class="metric"><span class="metric-k">局部 C-D</span><span class="metric-v" id="m1Gain">1.00× 固定</span></div>
+          <div class="metric"><span class="metric-k">越界弹性</span><span class="metric-v val-bad" id="m1Rubber">0.0 px</span></div>
+        </div>
+        <div class="scope-wrap">
+          <div class="scope-title"><span>速度连续性 v(t)</span><span id="m1SnapFlag" style="color:#f87171;"></span></div>
+          <canvas class="scope-canvas" id="scope1" width="194" height="78"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: v2 First-Principles -->
+    <section class="pane pane--v2" id="paneV2">
+      <div class="pane-head">
+        <span class="pane-label">升级版 v2（闭式解析 ODE + 卡尔曼预测 + 零回流 + 语义 C-D）</span>
+        <div class="pane-tags"><span class="tag">0 Reflow</span><span class="tag">动量守恒</span></div>
+      </div>
+      <div class="viewport" id="vp2">
+        <div class="scroll-box" id="scroll2"></div>
+        <div class="rail-wrap" id="rail2"><div class="rail-track" id="track2"></div></div>
+        <div class="bound-line" id="bLine2Top"></div>
+        <div class="bound-line" id="bLine2Bot"></div>
+        <div class="tip-v2-shell" id="tip2Shell">
+          <div class="tip-v2-bg" id="tip2Bg"><div class="tip-v2-text" id="tip2Text"></div></div>
+        </div>
+        <div class="lag-bar" id="lagBar2"></div>
+        <div class="boundary-badge" id="boundBadge2">渐近橡皮筋：f(x)=xcd/(d+cx)</div>
+        <div class="ghost-cursor" id="cursor2">
+          <div class="press-halo"></div>
+          <svg viewBox="0 0 24 24" width="20" height="20"><path fill="#7dd3fc" stroke="#0f1116" stroke-width="1.6" d="M5 3l14 9-6.2 1.6L10 20z"/></svg>
+        </div>
+      </div>
+      <div class="telemetry">
+        <div class="metrics-grid">
+          <div class="metric"><span class="metric-k">Layout 重排</span><span class="metric-v val-good" id="m2Reflow">0 次 (纯合成)</span></div>
+          <div class="metric"><span class="metric-k">跟随滞后</span><span class="metric-v val-good" id="m2Lag">0.0 px</span></div>
+          <div class="metric"><span class="metric-k">局部 C-D</span><span class="metric-v val-accent" id="m2Gain">1.00× 直通</span></div>
+          <div class="metric"><span class="metric-k">越界弹性</span><span class="metric-v val-accent" id="m2Rubber">+0.0 px</span></div>
+        </div>
+        <div class="scope-wrap">
+          <div class="scope-title"><span>速度连续性 v(t)</span><span id="m2ContFlag" style="color:#34d399;">C¹ 动量守恒</span></div>
+          <canvas class="scope-canvas" id="scope2" width="194" height="78"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <span class="probe-measure" id="probe"></span>
+
+  <script type="module">
+    import {
+      AnalyticalSpring,
+      KalmanPointerPredictor,
+      rubberBand,
+      projectLanding,
+      applySemanticGain,
+      clamp,
+      smoothstep
+    } from './scrollspy-v2-engine.js';
+
+    const ANCHORS = [
+      { tag: '#1-50', title: '群聊开篇 · 需求与架构', body: '讨论渲染管线分层、Shadow DOM 隔离与容器级滚动定位方案。' },
+      { tag: '#51-100', title: '一、延迟感知阈值 < 10ms', body: 'Ng (UIST 12) 与 Deber (CHI 15) 实测直接拖拽对毫秒级延迟高度敏感。' },
+      { tag: '#101-150', title: '二、异步采样拍频抖动', body: 'Antoine (UIST 20) 指出 1000Hz 鼠标与 120Hz 屏幕异步会导致空间微抖。' },
+      { tag: '#151-200', title: '三、VSync 重采样与卡尔曼预测', body: 'Chromium ui/base/prediction 将滤波、重采样与 10ms 前向预测统一。' },
+      { tag: '#201-250', title: '四、零回流 clip-path 胶囊变形', body: '消灭每帧写入 style.width 触发的 Blink Layout 重排与强制同步回流。' },
+      { tag: '#251-300', title: '五、闭式解析二阶弹簧 ODE', body: '直接求解析解，零 240Hz 子步开销且支持编译为合成线程 linear()。' },
+      { tag: '#301-350', title: '六、渐近橡皮筋越界阻尼', body: '用 f(x)=xcd/(d+cx) 取代硬 clamp 撞墙，在首尾边界保持导数连续。' },
+      { tag: '#351-400', title: '七、语义指向 Semantic Pointing', body: 'Blanch (CHI 04)：在 4px 锚点中心放宽运动空间热区（局部降低 C-D 增益）。' },
+      { tag: '#401-450', title: '八、最优反馈控制与速度继承', body: 'Todorov & Jordan (02) / Fischer (TOCHI 22)：打断手势绝不将速度清零。' },
+      { tag: '#451-500', title: '九、速度投影惯性落点', body: '按 x_proj = x + v/(1000|ln d|) 计算松手后的自然减速停靠锚点。' },
+      { tag: '#501-550', title: '十、高刷屏感知运动质量', body: 'Denes (SIGGRAPH 20) 量化刷新率、角速度与空间频率的流畅度边界。' },
+      { tag: '#551-600', title: '十一、结语 · 原生粘手质感', body: '从“单线程补丁堆砌”跃迁为“零回流、低延迟、动量守恒”的统一交互底座。' }
+    ];
+
+    /* --- 渲染两侧相同的长聊天列表 --- */
+    function populateList(el) {
+      const frag = document.createDocumentFragment();
+      ANCHORS.forEach((a, i) => {
+        const card = document.createElement('div');
+        card.className = 'chat-card';
+        card.dataset.idx = String(i);
+        card.innerHTML = `
+          <div class="chat-card-head"><span>${a.tag}</span><span>第 ${i + 1} 段 · 50 条聚合</span></div>
+          <div class="chat-card-title">${a.title}</div>
+          <div class="chat-card-body">${a.body}</div>
+        `;
+        frag.appendChild(card);
+        // 填充占位消息让滚动距离充足
+        for (let k = 0; k < 2; k++) {
+          const pad = document.createElement('div');
+          pad.className = 'chat-card';
+          pad.style.opacity = '0.52';
+          pad.innerHTML = `
+            <div class="chat-card-head"><span>成员 · 讨论记录</span><span>#${i * 50 + k * 17 + 12}</span></div>
+            <div class="chat-card-body">上下文消息内容片段，用于验证容器内长列表滑扫跟随与锚点精准定位。</div>
+          `;
+          frag.appendChild(pad);
+        }
+      });
+      el.appendChild(frag);
+    }
+
+    const scroll1 = document.getElementById('scroll1');
+    const scroll2 = document.getElementById('scroll2');
+    populateList(scroll1);
+    populateList(scroll2);
+
+    const probe = document.getElementById('probe');
+    const widthCache = new Map();
+    function measureTipWidth(text) {
+      if (widthCache.has(text)) return widthCache.get(text);
+      probe.textContent = text;
+      const w = clamp(Math.ceil(probe.getBoundingClientRect().width) + 8, 72, 276);
+      widthCache.set(text, w);
+      return w;
+    }
+
+    /* --- 构建两侧圆点轨道 --- */
+    function buildTrack(trackEl) {
+      trackEl.innerHTML = '';
+      const activeRing = document.createElement('span');
+      activeRing.className = 'ring ring--active';
+      const hoverRing = document.createElement('span');
+      hoverRing.className = 'ring ring--hover';
+      trackEl.appendChild(activeRing);
+      trackEl.appendChild(hoverRing);
+
+      const dots = [];
+      const centers = [];
+      for (let i = 0; i < ANCHORS.length; i++) {
+        const btn = document.createElement('div');
+        btn.className = 'dot-btn';
+        const d = document.createElement('span');
+        d.className = 'dot';
+        btn.appendChild(d);
+        trackEl.appendChild(btn);
+        dots.push(d);
+        centers.push(i * 22 + 11);
+      }
+      return { activeRing, hoverRing, dots, centers };
+    }
+
+    const t1 = buildTrack(document.getElementById('track1'));
+    const t2 = buildTrack(document.getElementById('track2'));
+
+    /* --- 旧版 v1 的原始 240Hz 数值弹簧 & OneEuroFilter --- */
+    class V1SecondOrder {
+      constructor(f, z, r, x0) {
+        this.xp = x0; this.y = x0; this.yd = 0; this.target = x0;
+        const pi = Math.PI;
+        this._w = 2 * pi * f; this._z = z;
+        this._d = this._w * Math.sqrt(Math.abs(z * z - 1));
+        this.k1 = z / (pi * f); this.k2 = 1 / (this._w * this._w); this.k3 = (r * z) / (2 * pi * f);
+      }
+      snapTo(val) { this.xp = val; this.y = val; this.yd = 0; this.target = val; }
+      update(dt, x) {
+        this.target = x;
+        const xd = (x - this.xp) / dt; this.xp = x;
+        let k1s, k2s;
+        if (this._w * dt < this._z) {
+          k1s = this.k1; k2s = Math.max(this.k2, dt * dt / 2 + dt * this.k1 / 2, dt * this.k1);
+        } else {
+          const t1 = Math.exp(-this._z * this._w * dt);
+          const a = 2 * t1 * (this._z <= 1 ? Math.cos(dt * this._d) : Math.cosh(dt * this._d));
+          const b = t1 * t1; const t2 = dt / (1 + b - a);
+          k1s = (1 - b) * t2; k2s = dt * t2;
+        }
+        this.y += dt * this.yd;
+        this.yd += (dt * (x + this.k3 * xd - this.y - k1s * this.yd)) / k2s;
+        return this.y;
+      }
+    }
+
+    class V1OneEuro {
+      constructor(minC = 2.4, beta = 0.04) { this.minC = minC; this.beta = beta; this.xPrev = 0; this.dxPrev = 0; this.init = false; }
+      reset(v) { this.xPrev = v; this.dxPrev = 0; this.init = true; }
+      _a(c, dt) { const tau = 1 / (2 * Math.PI * c); return 1 / (1 + tau / Math.max(dt, 1e-4)); }
+      filter(x, dt) {
+        if (!this.init) { this.reset(x); return x; }
+        const dx = (x - this.xPrev) / Math.max(dt, 1e-4);
+        const dxHat = this.dxPrev + this._a(1.0, dt) * (dx - this.dxPrev);
+        const c = this.minC + this.beta * Math.abs(dxHat);
+        const xHat = this.xPrev + this._a(c, dt) * (x - this.xPrev);
+        this.xPrev = xHat; this.dxPrev = dxHat;
+        return xHat;
+      }
+    }
+
+    /* --- 状态与示波器 --- */
+    const scope1Ctx = document.getElementById('scope1').getContext('2d');
+    const scope2Ctx = document.getElementById('scope2').getContext('2d');
+    const velHist1 = new Float32Array(120);
+    const velHist2 = new Float32Array(120);
+    const snapMarks1 = new Uint8Array(120);
+
+    function drawScope(ctx, hist, color, snaps = null) {
+      const w = 194, h = 78, mid = h * 0.5;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.85;
+      ctx.beginPath();
+      for (let i = 0; i < hist.length; i++) {
+        const x = (i / (hist.length - 1)) * w;
+        const y = mid - clamp(hist[i] / 760, -1, 1) * (h * 0.43);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      if (snaps) {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+        for (let i = 0; i < snaps.length; i++) {
+          if (snaps[i]) {
+            const x = (i / (snaps.length - 1)) * w;
+            ctx.fillRect(x - 1, 4, 2, h - 8);
+          }
+        }
+      }
+    }
+
+    const v1State = {
+      activeY: new V1SecondOrder(2.2, 0.88, 0, t1.centers[0]),
+      hoverY: new V1SecondOrder(3.8, 0.96, 0, t1.centers[0]),
+      hoverOp: new V1SecondOrder(4.0, 1.0, 0, 0),
+      tipY: new V1SecondOrder(3.6, 0.98, 0, 0),
+      tipW: new V1SecondOrder(3.4, 0.96, 0, 140),
+      tipOp: new V1SecondOrder(4.0, 1.0, 0, 0),
+      scrollY: new V1SecondOrder(2.2, 0.98, 0, 0),
+      euro: new V1OneEuro(2.2, 0.035),
+      reflowCount: 0,
+      lastTitle: '',
+      snapFlash: 0
+    };
+
+    const v2State = {
+      activeY: new AnalyticalSpring(14, 0.88, t2.centers[0]),
+      hoverY: new AnalyticalSpring(28, 0.94, t2.centers[0]),
+      hoverOp: new AnalyticalSpring(26, 1.0, 0),
+      tipY: new AnalyticalSpring(28, 0.96, 0),
+      tipW: new AnalyticalSpring(24, 0.96, 140),
+      tipOp: new AnalyticalSpring(26, 1.0, 0),
+      scrollY: new AnalyticalSpring(15, 0.98, 0),
+      rubber: new AnalyticalSpring(20, 0.78, 0),
+      predictor: new KalmanPointerPredictor({ leadMs: 24, processNoise: 2400, measNoise: 0.25 }),
+      lastTitle: '',
+      gain: 1.0
+    };
+
+    const tip1 = document.getElementById('tip1');
+    const tip2Shell = document.getElementById('tip2Shell');
+    const tip2Bg = document.getElementById('tip2Bg');
+    const tip2Text = document.getElementById('tip2Text');
+    const cursor1 = document.getElementById('cursor1');
+    const cursor2 = document.getElementById('cursor2');
+    const lagBar1 = document.getElementById('lagBar1');
+    const lagBar2 = document.getElementById('lagBar2');
+    const boundBadge1 = document.getElementById('boundBadge1');
+    const boundBadge2 = document.getElementById('boundBadge2');
+    const bLine1Top = document.getElementById('bLine1Top');
+    const bLine1Bot = document.getElementById('bLine1Bot');
+    const bLine2Top = document.getElementById('bLine2Top');
+    const bLine2Bot = document.getElementById('bLine2Bot');
+    const track2El = document.getElementById('track2');
+    const rail1El = document.getElementById('rail1');
+    const rail2El = document.getElementById('rail2');
+    const vp1 = document.getElementById('vp1');
+    const vp2 = document.getElementById('vp2');
+
+    function getAnchorStops(scrollBox) {
+      const cards = scrollBox.querySelectorAll('.chat-card[data-idx]');
+      const maxScroll = Math.max(1, scrollBox.scrollHeight - scrollBox.clientHeight);
+      return Array.from(cards).map((c) => clamp(c.offsetTop - 16, 0, maxScroll));
+    }
+    const stops1 = getAnchorStops(scroll1);
+    const stops2 = getAnchorStops(scroll2);
+
+    function evalStop(stops, fracIdx) {
+      const c = clamp(fracIdx, 0, stops.length - 1);
+      const i0 = Math.floor(c);
+      const i1 = Math.min(stops.length - 1, i0 + 1);
+      return stops[i0] + (stops[i1] - stops[i0]) * (c - i0);
+    }
+
+    function applyDots(dots, centers, activeY, hoverY, hoverOp, activeVel) {
+      const step = 22;
+      const k = 1.65 / (1 + Math.min(0.6, Math.abs(activeVel) * 0.0004));
+      for (let i = 0; i < dots.length; i++) {
+        const dA = (centers[i] - activeY) / step;
+        const gA = Math.exp(-dA * dA * k);
+        const dH = (centers[i] - hoverY) / step;
+        const gH = Math.exp(-dH * dH * 1.85) * hoverOp;
+        const e = Math.min(1, Math.max(gA, gH));
+        dots[i].style.transform = `scale(${(1 + 0.3 * e).toFixed(3)})`;
+        dots[i].style.opacity = (0.32 + 0.68 * e).toFixed(3);
+      }
+    }
+
+    function applyRing(el, y, vel, scale, op) {
+      const st = Math.min(0.32, Math.abs(vel) * 0.00038);
+      const sy = scale * (1 + st);
+      const sx = scale / Math.sqrt(1 + st);
+      el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+      el.style.opacity = clamp(op, 0, 1).toFixed(3);
+    }
+
+    /* --- 13.5 秒 4 幕精确编排脚本（真实驱动两侧引擎，绝非假动画） --- */
+    const TOTAL_DURATION = 13.5;
+    let simTime = 0;
+    let lastInterruptId = 0;
+
+    function sampleChoreography(t) {
+      const c0 = t1.centers[0];
+      const cEnd = t1.centers[t1.centers.length - 1];
+      const span = cEnd - c0;
+
+      // 幕 1 (0.0 - 3.2s): 悬停连续跨点扫过 -> 对比 style.width 每帧 Reflow vs clip-path 零回流
+      if (t < 3.2) {
+        const u = t / 3.2;
+        const wave = 0.5 - 0.5 * Math.cos(u * Math.PI * 2.0);
+        return {
+          scene: '场景 1/4：零回流胶囊形变（style.width Reflow vs clip-path 纯合成）',
+          trackY: c0 + wave * span * 0.85,
+          hovering: true,
+          scrubbing: false,
+          interruptId: 0
+        };
+      }
+      // 幕 2 (3.2 - 6.8s): 按住高速上下滑扫（叠加 1000Hz 异步微小噪点）-> 对比 1€ 滞后 vs 卡尔曼预测
+      if (t < 6.8) {
+        const u = (t - 3.2) / 3.6;
+        const base = c0 + (0.5 + 0.46 * Math.sin(u * Math.PI * 3.5 - Math.PI * 0.5)) * span;
+        const jitter = Math.sin(t * 73.1) * 1.4;
+        return {
+          scene: '场景 2/4：高速滑扫跟随延迟（1€ 低通相位滞后 vs VSync + 卡尔曼预测）',
+          trackY: base + jitter,
+          hovering: true,
+          scrubbing: true,
+          interruptId: 0
+        };
+      }
+      // 幕 3 (6.8 - 10.0s): 强力越界上拉超顶部 75px 再松手 + 下拉超底部 75px 再松手 -> 撞死墙 vs 渐近橡皮筋
+      if (t < 10.0) {
+        const u = t - 6.8;
+        if (u < 1.0) {
+          const k = smoothstep(0, 1.0, u);
+          return { scene: '场景 3/4：边界手感（clamp 撞死墙 vs 渐近双曲橡皮筋阻力）', trackY: c0 + 22 - k * 96, hovering: true, scrubbing: true, interruptId: 0 };
+        }
+        if (u < 1.6) {
+          return { scene: '场景 3/4：边界手感（松手回弹：冷硬死停 vs 闭式解析弹性复位）', trackY: c0 - 74, hovering: true, scrubbing: false, interruptId: 0 };
+        }
+        if (u < 2.6) {
+          const k = smoothstep(1.6, 2.6, u);
+          return { scene: '场景 3/4：边界手感（下边界超拉 75px：硬墙 vs 渐近橡皮筋）', trackY: cEnd - 22 + k * 96, hovering: true, scrubbing: true, interruptId: 0 };
+        }
+        return { scene: '场景 3/4：边界手感（下边界松手弹性复位）', trackY: cEnd + 74, hovering: true, scrubbing: false, interruptId: 0 };
+      }
+      // 幕 4 (10.0 - 13.5s): 慢速精准微调（Semantic C-D 增益）+ 两次全速飞行中途反向打断（速度清零断层 vs C¹ 动量守恒）
+      const u = t - 10.0;
+      if (u < 1.35) {
+        const k = u / 1.35;
+        return {
+          scene: '场景 4/4：语义指向 C-D 增益（窄轨慢速棘轮稳定 + 中途打断动量守恒）',
+          trackY: t1.centers[9] - Math.sin(k * Math.PI * 1.2) * 32,
+          hovering: true,
+          scrubbing: true,
+          interruptId: 0
+        };
+      }
+      // 11.35s -> 从点 9 全速飞向点 0
+      if (u < 1.60) {
+        return {
+          scene: '场景 4/4：中途打断手势（观测右下角速度曲线：红线断崖清零 vs 蓝线平滑拐弯）',
+          trackY: t1.centers[0],
+          hovering: true,
+          scrubbing: false,
+          clickTarget: 0,
+          interruptId: 0
+        };
+      }
+      // 11.60s -> 在最高飞行速度瞬间突然反向打断改飞点 11！(第 1 次断层 vs 平滑拐弯)
+      if (u < 1.94) {
+        return {
+          scene: '场景 4/4：中途打断手势（观测右下角速度曲线：红线断崖清零 vs 蓝线平滑拐弯）',
+          trackY: t1.centers[11],
+          hovering: true,
+          scrubbing: false,
+          clickTarget: 11,
+          interruptId: 1
+        };
+      }
+      // 11.94s -> 反向全速飞行中途再次打断改飞点 2！(第 2 次断层 vs 平滑拐弯)
+      return {
+        scene: '场景 4/4：中途打断手势（观测右下角速度曲线：红线断崖清零 vs 蓝线平滑拐弯）',
+        trackY: t1.centers[2],
+        hovering: true,
+        scrubbing: false,
+        clickTarget: 2,
+        interruptId: 2
+      };
+    }
+
+    function stepOnce(dtMs) {
+      const dt = dtMs / 1000;
+      simTime = Math.min(TOTAL_DURATION, simTime + dt);
+      const ch = sampleChoreography(simTime);
+
+      document.getElementById('sceneTitle').textContent = ch.scene;
+      document.getElementById('clockMeta').textContent = `${simTime.toFixed(2).padStart(5, '0')}s / ${TOTAL_DURATION.toFixed(2)}s · 60 FPS`;
+      document.getElementById('progressFill').style.width = `${(simTime / TOTAL_DURATION) * 100}%`;
+
+      const rail1Rect = rail1El.getBoundingClientRect();
+      const vp1Rect = vp1.getBoundingClientRect();
+      const trackTopInVp = (rail1Rect.top - vp1Rect.top) + 8;
+
+      const cMin = t1.centers[0];
+      const cMax = t1.centers[t1.centers.length - 1];
+      const rawY = ch.trackY;
+      const cursorXInVp = (rail1Rect.left - vp1Rect.left) + 12;
+      const cursorYInVp = trackTopInVp + rawY;
+
+      cursor1.style.transform = `translate3d(${cursorXInVp.toFixed(1)}px, ${cursorYInVp.toFixed(1)}px, 0)`;
+      cursor2.style.transform = `translate3d(${cursorXInVp.toFixed(1)}px, ${cursorYInVp.toFixed(1)}px, 0)`;
+      cursor1.classList.toggle('is-down', ch.scrubbing);
+      cursor2.classList.toggle('is-down', ch.scrubbing);
+
+      /* ===================== LEFT: v1 引擎步进 ===================== */
+      const v1Filt = v1State.euro.filter(rawY, dt);
+      const v1Clamped = clamp(v1Filt, cMin, cMax);
+      const v1Frac = clamp((v1Clamped - cMin) / 22, 0, ANCHORS.length - 1);
+      const v1Idx = clamp(Math.round(v1Frac), 0, ANCHORS.length - 1);
+      const v1TargetIdx = ch.clickTarget !== undefined ? ch.clickTarget : v1Idx;
+
+      let v1SnappedNow = 0;
+      if (ch.interruptId > 0 && ch.interruptId !== lastInterruptId) {
+        // v1 在手势打断/状态切换时调用 snapTo 清零速度，造成速度曲线垂直断崖！
+        v1State.activeY.snapTo(v1State.activeY.y);
+        v1State.scrollY.snapTo(v1State.scrollY.y);
+        v1SnappedNow = 1;
+        v1State.snapFlash = 60;
+      }
+
+      const v1TargetRingY = ch.scrubbing ? v1Clamped : t1.centers[v1TargetIdx];
+      const v1TargetScroll = evalStop(stops1, ch.scrubbing ? v1Frac : v1TargetIdx);
+      const v1Title = `${ANCHORS[v1TargetIdx].tag} · ${ANCHORS[v1TargetIdx].title}`;
+      const v1TargetW = measureTipWidth(v1Title);
+
+      // 240Hz 子步数值积分（4 substeps per 60fps frame）
+      const subDt = dt / 4;
+      for (let s = 0; s < 4; s++) {
+        v1State.activeY.update(subDt, v1TargetRingY);
+        v1State.hoverY.update(subDt, ch.scrubbing ? v1Clamped : t1.centers[v1Idx]);
+        v1State.hoverOp.update(subDt, ch.hovering && !ch.scrubbing ? 1 : 0);
+        v1State.tipY.update(subDt, trackTopInVp + (ch.scrubbing ? v1Clamped : t1.centers[v1TargetIdx]));
+        v1State.tipW.update(subDt, v1TargetW);
+        v1State.tipOp.update(subDt, ch.hovering ? 1 : 0);
+        v1State.scrollY.update(subDt, v1TargetScroll);
+      }
+
+      scroll1.scrollTop = v1State.scrollY.y;
+      applyRing(t1.activeRing, v1State.activeY.y, v1State.activeY.yd, 1, 1);
+      const sep1 = smoothstep(2, 16, Math.abs(v1State.hoverY.y - v1State.activeY.y));
+      applyRing(t1.hoverRing, v1State.hoverY.y, v1State.hoverY.yd, 1, v1State.hoverOp.y * sep1);
+      applyDots(t1.dots, t1.centers, v1State.activeY.y, v1State.hoverY.y, v1State.hoverOp.y, v1State.activeY.yd);
+
+      // v1 每帧改 style.width 触发 Layout（实测统计）
+      if (v1Title !== v1State.lastTitle) {
+        tip1.textContent = v1Title;
+        v1State.lastTitle = v1Title;
+      }
+      const prevW1 = tip1.style.width;
+      const nextW1 = `${v1State.tipW.y.toFixed(1)}px`;
+      if (prevW1 !== nextW1) {
+        tip1.style.width = nextW1;
+        v1State.reflowCount++;
+      }
+      tip1.style.transform = `translate3d(0, ${(v1State.tipY.y - 15).toFixed(2)}px, 0)`;
+      tip1.style.opacity = clamp(v1State.tipOp.y, 0, 1).toFixed(3);
+
+      /* ===================== RIGHT: v2 第一性原理引擎步进 ===================== */
+      // 模拟 4 次高刷子采样送入卡尔曼预测器 -> VSync 重采样 + 24ms 运动前瞻预测
+      for (let k = 1; k <= 4; k++) {
+        const subT = simTime - dt + (dt * k) / 4;
+        const subCh = sampleChoreography(Math.max(0, subT));
+        v2State.predictor.pushSample(subCh.trackY, subT);
+      }
+      const pred = v2State.predictor.sampleAt(simTime);
+
+      // 渐近橡皮筋越界阻尼
+      let overshoot = 0;
+      if (ch.scrubbing) {
+        if (pred.y < cMin) overshoot = pred.y - cMin;
+        else if (pred.y > cMax) overshoot = pred.y - cMax;
+      }
+      const rbTarget = rubberBand(overshoot, 48, 0.55);
+      v2State.rubber.setTarget(rbTarget);
+      v2State.rubber.step(dt);
+
+      // Semantic Pointing 局部 C-D 增益调制
+      const sem = applySemanticGain(pred.y, t2.centers, 22, pred.v);
+      v2State.gain = ch.scrubbing ? sem.gain : 1.0;
+
+      const v2Frac = clamp((sem.mappedY - cMin) / 22, 0, ANCHORS.length - 1);
+      const v2Idx = sem.nearestIdx;
+      const v2TargetIdx = ch.clickTarget !== undefined ? ch.clickTarget : v2Idx;
+
+      if (ch.interruptId > 0 && ch.interruptId !== lastInterruptId) {
+        lastInterruptId = ch.interruptId;
+        // v2 严禁 snapTo 清零！直接改 target，由闭式解析解无缝继承当前速度 v！
+      }
+
+      // 直接拖拽时切换为高刚度紧贴伺服（omega=88, zeta=1.0），与卡尔曼预测协同消除相位滞后；
+      // 点击/松手飞行时切换为温润二阶弹簧（omega=13.5, zeta=0.86），完整保留速度动量连续拐弯！
+      if (ch.scrubbing) {
+        v2State.activeY.setParams(88, 1.0);
+        v2State.tipY.setParams(52, 1.0);
+      } else {
+        v2State.activeY.setParams(13.5, 0.86);
+        v2State.tipY.setParams(24, 0.96);
+      }
+
+      const v2TargetRingY = ch.scrubbing ? sem.mappedY : t2.centers[v2TargetIdx];
+      const v2TargetScroll = evalStop(stops2, ch.scrubbing ? v2Frac : v2TargetIdx);
+      const v2Title = `${ANCHORS[v2TargetIdx].tag} · ${ANCHORS[v2TargetIdx].title}`;
+      const v2TargetW = measureTipWidth(v2Title);
+
+      // 闭式解析 ODE 单步精确求解（0 子步循环！）
+      v2State.activeY.setTarget(v2TargetRingY); v2State.activeY.step(dt);
+      v2State.hoverY.setTarget(ch.scrubbing ? sem.mappedY : t2.centers[v2Idx]); v2State.hoverY.step(dt);
+      v2State.hoverOp.setTarget(ch.hovering && !ch.scrubbing ? 1 : 0); v2State.hoverOp.step(dt);
+      v2State.tipY.setTarget(trackTopInVp + (ch.scrubbing ? sem.mappedY : t2.centers[v2TargetIdx]) + v2State.rubber.x * 0.65); v2State.tipY.step(dt);
+      v2State.tipW.setTarget(v2TargetW); v2State.tipW.step(dt);
+      v2State.tipOp.setTarget(ch.hovering ? 1 : 0); v2State.tipOp.step(dt);
+      v2State.scrollY.setTarget(v2TargetScroll); v2State.scrollY.step(dt);
+
+      scroll2.scrollTop = v2State.scrollY.x;
+      // 整个轨道做极细腻的越界橡皮筋微位移 + 弹性缩放
+      track2El.style.transform = `translate3d(0, ${(v2State.rubber.x * 0.55).toFixed(2)}px, 0)`;
+      applyRing(t2.activeRing, v2State.activeY.x + v2State.rubber.x * 0.45, v2State.activeY.v, 1, 1);
+      const sep2 = smoothstep(2, 16, Math.abs(v2State.hoverY.x - v2State.activeY.x));
+      applyRing(t2.hoverRing, v2State.hoverY.x, v2State.hoverY.v, 1, v2State.hoverOp.x * sep2);
+      applyDots(t2.dots, t2.centers, v2State.activeY.x, v2State.hoverY.x, v2State.hoverOp.x, v2State.activeY.v);
+
+      // v2 零回流胶囊变形：永不写 style.width，仅更新 clip-path: inset(...)（纯合成线程！）
+      if (v2Title !== v2State.lastTitle) {
+        tip2Text.textContent = v2Title;
+        v2State.lastTitle = v2Title;
+      }
+      const leftInset = Math.max(0, 278 - v2State.tipW.x);
+      tip2Bg.style.clipPath = `inset(0px 0px 0px ${leftInset.toFixed(1)}px round 9999px)`;
+      tip2Shell.style.transform = `translate3d(0, ${(v2State.tipY.x - 15).toFixed(2)}px, 0)`;
+      tip2Shell.style.opacity = clamp(v2State.tipOp.x, 0, 1).toFixed(3);
+
+      /* --- 滞后连线与越界提示 --- */
+      const lag1 = Math.abs(clamp(rawY, cMin, cMax) - v1State.activeY.y);
+      const lag2 = Math.abs(clamp(rawY, cMin, cMax) - (v2State.activeY.x + v2State.rubber.x * 0.45));
+      const showLag = simTime >= 3.2 && simTime < 6.8;
+      if (showLag) {
+        const yA1 = trackTopInVp + clamp(rawY, cMin, cMax);
+        const yB1 = trackTopInVp + v1State.activeY.y;
+        lagBar1.style.top = `${Math.min(yA1, yB1).toFixed(1)}px`;
+        lagBar1.style.height = `${Math.max(2, Math.abs(yA1 - yB1)).toFixed(1)}px`;
+        lagBar1.style.opacity = '1';
+
+        const yA2 = trackTopInVp + clamp(rawY, cMin, cMax);
+        const yB2 = trackTopInVp + v2State.activeY.x;
+        lagBar2.style.top = `${Math.min(yA2, yB2).toFixed(1)}px`;
+        lagBar2.style.height = `${Math.max(2, Math.abs(yA2 - yB2)).toFixed(1)}px`;
+        lagBar2.style.opacity = '1';
+      } else {
+        lagBar1.style.opacity = '0';
+        lagBar2.style.opacity = '0';
+      }
+
+      const showBound = simTime >= 6.8 && simTime < 10.0;
+      boundBadge1.style.opacity = showBound ? '1' : '0';
+      boundBadge2.style.opacity = showBound ? '1' : '0';
+      const topLineY = (trackTopInVp + cMin).toFixed(1);
+      const botLineY = (trackTopInVp + cMax).toFixed(1);
+      bLine1Top.style.top = `${topLineY}px`; bLine1Top.style.opacity = showBound ? '1' : '0';
+      bLine1Bot.style.top = `${botLineY}px`; bLine1Bot.style.opacity = showBound ? '1' : '0';
+      bLine2Top.style.top = `${topLineY}px`; bLine2Top.style.opacity = showBound ? '1' : '0';
+      bLine2Bot.style.top = `${botLineY}px`; bLine2Bot.style.opacity = showBound ? '1' : '0';
+
+      /* --- 更新底部遥测数字与速度示波器 --- */
+      document.getElementById('m1Reflow').textContent = `${v1State.reflowCount} 次`;
+      document.getElementById('m1Lag').textContent = `${lag1.toFixed(1)} px`;
+      document.getElementById('m1Gain').textContent = '1.00× 固定';
+      document.getElementById('m1Rubber').textContent = overshoot !== 0 ? '0.0 px 撞墙' : '0.0 px';
+
+      document.getElementById('m2Reflow').textContent = '0 次 (纯合成)';
+      document.getElementById('m2Lag').textContent = `${lag2.toFixed(1)} px`;
+      document.getElementById('m2Gain').textContent = `${v2State.gain.toFixed(2)}× ${v2State.gain < 0.85 ? '吸附' : '直通'}`;
+      document.getElementById('m2Rubber').textContent = `${v2State.rubber.x >= 0 ? '+' : ''}${v2State.rubber.x.toFixed(1)} px`;
+
+      velHist1.copyWithin(0, 1); velHist1[velHist1.length - 1] = v1State.activeY.yd;
+      snapMarks1.copyWithin(0, 1); snapMarks1[snapMarks1.length - 1] = v1SnappedNow;
+      velHist2.copyWithin(0, 1); velHist2[velHist2.length - 1] = v2State.activeY.v;
+
+      if (v1State.snapFlash > 0) v1State.snapFlash--;
+      document.getElementById('m1SnapFlag').textContent = v1State.snapFlash > 0 ? '⚠ 速度归零断层!' : '';
+      drawScope(scope1Ctx, velHist1, '#f87171', snapMarks1);
+      drawScope(scope2Ctx, velHist2, '#38bdf8', null);
+
+      return { simTime, done: simTime >= TOTAL_DURATION, v1Reflows: v1State.reflowCount, lag1, lag2 };
+    }
+
+    // 支持 Playwright 精确 60fps 帧步进录制，同时在人工打开页面时自动循环播放！
+    const params = new URLSearchParams(location.search);
+    window.__stepDemoFrame = stepOnce;
+    window.__demoTotalDuration = TOTAL_DURATION;
+
+    if (params.get('capture') !== '1') {
+      let last = performance.now();
+      const loop = (now) => {
+        const dtMs = Math.min(32, Math.max(4, now - last));
+        last = now;
+        const r = stepOnce(dtMs);
+        if (r.done) {
+          simTime = 0;
+          v1State.reflowCount = 0;
+          lastInterruptId = 0;
+        }
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    } else {
+      stepOnce(16.6667);
+    }
+  </script>
+</body>
+</html>

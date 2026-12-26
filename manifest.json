@@ -1,0 +1,28 @@
+{
+  "manifest_version": 4,
+  "type": "extension",
+  "name": "群聊 Scrollspy 锚点导航",
+  "slug": "qqnt_group_scrollspy",
+  "description": "面向 QQNT 群聊与聊天记录窗口的第一性原理流体圆点锚点导航：闭式解析二阶弹簧、VSync 卡尔曼预测、渐近橡皮筋阻尼、语义 C-D 增益与零回流纯合成胶囊气泡。",
+  "version": "2.0.0",
+  "authors": [
+    {
+      "name": "mmaniu353-lab",
+      "link": "https://github.com/mmaniu353-lab"
+    }
+  ],
+  "repository": {
+    "repo": "mmaniu353-lab/qqnt-group-scrollspy",
+    "branch": "main"
+  },
+  "platform": [
+    "win32",
+    "linux",
+    "darwin"
+  ],
+  "injects": {
+    "main": "./src/main.js",
+    "preload": "./src/preload.js",
+    "renderer": "./src/renderer.js"
+  }
+}
